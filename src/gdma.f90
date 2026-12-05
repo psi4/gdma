@@ -253,6 +253,16 @@ LOGICAL, INTENT(OUT) :: ok
 
 INTEGER :: atom, i, j, k, n, nn, aok
 REAL(dp) :: e, rt3v2, td(5,6), tf(7,10), tg(9,15)
+!  Cartesian f and g functions come in Gaussian's order in the FCHK file:
+!    f: xxx yyy zzz xyy xxy xxz xzz yzz yyz xyz
+!    g: zzzz yzzz yyzz yyyz yyyy xzzz xyzz xyyz xyyy xxzz xxyz xxyy xxxz xxxy xxxx
+!  gf(i) and gg(i) give the position in that order of the i-th function in
+!  the order used internally (the IX, IY, IZ tables in dma.f90):
+!    f: xxx yyy zzz xxy xxz xyy yyz xzz yzz xyz
+!    g: xxxx yyyy zzzz xxxy xxxz xyyy yyyz xzzz yzzz xxyy xxzz yyzz xxyz xyyz xyzz
+!  Cartesian d functions (xx yy zz xy xz yz) are in the same order in both.
+INTEGER, PARAMETER :: gf(10)=(/1,2,3,5,6,4,9,7,8,10/),                 &
+    gg(15)=(/15,5,1,14,13,9,4,6,2,12,10,3,11,8,7/)
 REAL(dp), ALLOCATABLE :: temp(:,:)
 LOGICAL eof
 CHARACTER :: text*40, buffer*80, ww*2, density_header*24, type*1
@@ -676,6 +686,9 @@ do i=1,nshell
       densty(1:k,1:num)=temp(1:k,1:num)
       densty(k+1:k+10,1:num)=matmul(transpose(tf),temp(k+1:k+7,1:num))
       if (i<nshell) densty(k+11:num,1:num)=temp(k+8:num-3,1:num)
+    else ! Cartesian f shell: reorder from Gaussian's order
+      densty(k+1:k+10,1:num)=densty(k+gf,1:num)
+      densty(1:num,k+1:k+10)=densty(1:num,k+gf)
     endif
   case(4,-4) ! g shell
     kmin(i)=21
@@ -690,6 +703,9 @@ do i=1,nshell
       densty(1:k,1:num)=temp(1:k,1:num)
       densty(k+1:k+15,1:num)=matmul(transpose(tg),temp(k+1:k+9,1:num))
       if (i<nshell) densty(k+16:num,1:num)=temp(k+10:num-6,1:num)
+    else ! Cartesian g shell: reorder from Gaussian's order
+      densty(k+1:k+15,1:num)=densty(k+gg,1:num)
+      densty(1:num,k+1:k+15)=densty(1:num,k+gg)
     endif
   case default
     write (buffer,"(a,i0)") "Unrecognized or unimplemented shell type ", i
